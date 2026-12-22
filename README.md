@@ -6,22 +6,26 @@ A write-up and automated solver for the **0x1337** multi-stage forensics and rev
 | :--- | :--- |
 | **Category** | Forensics / Reverse Engineering / Steganography |
 | **Flag** | `0x1337{pl5_g3t_4_5y54dm1n}` |
+| **Artifacts** | Obfuscated PowerShell loader, `loot.zip` (`beacon_capture.pcap`, `cam_backup.png`, `rtr-config.txt`) |
 | **Solver** | `solve.py` (Python 3 standard library only) |
 
 ---
 
-## Solution Overview
+## Overview
 
-The challenge consists of two stages:
-1. **Stage 1 (Loader Analysis):** Unpack an obfuscated PowerShell downloader to recover the beacon endpoint and authentication header logic, then fetch the staged archive (`loot.zip`).
-2. **Stage 2 (Artifact Forensics):** Extract three flag fragments hidden across a packet capture, a PNG image, and a Cisco router configuration inside `loot.zip`.
+The challenge is split into two distinct stages:
+
+1. **Stage 1 — Peeling the Loader:** Decompress and reverse-engineer a Base64/gzip-wrapped PowerShell downloader to recover the hidden endpoint path and the request authentication scheme needed to pull the staged archive (`loot.zip`).
+2. **Stage 2 — Artifact Forensics:** Extract three sequential flag fragments hidden inside `loot.zip` across network traffic (DNS), image steganography (RGB LSB), and a network device configuration (Cisco Type-7 password).
 
 ---
 
 ## Stage 1: Peeling the PowerShell Script
 
-The attached PowerShell artifact is a **Base64-encoded gzip** payload. Decompressing it reveals a downloader with two key mechanisms:
+The initial artifact is an obfuscated PowerShell script encoded as a **Base64-wrapped gzip stream**.
 
-* **Endpoint Obfuscation:** Each byte of the target path is XORed with `0x5A`, which decodes to:
-  ```text
-  /beacon
+### Unpacking & Reverse-Engineering Steps
+1. **Base64 Decode & Decompress:** Decode the Base64 string into raw bytes and decompress it with `gzip` to expose the underlying PowerShell downloader.
+2. **Endpoint Deobfuscation:** The script stores the target request path as a byte array obfuscated with a single-byte XOR key of `0x5A`. XORing each byte with `0x5A` recovers the endpoint:
+   ```text
+   /beacon
