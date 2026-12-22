@@ -1,25 +1,27 @@
-# IR Beacon CTF Write-up
+# Sysadmin Beacon — 0x1337 Challenge
 
-Flag: `0x1337{pl5_g3t_4_5y54dm1n}`
+A write-up and automated solver for the **0x1337** multi-stage forensics and reverse-engineering challenge.
 
-## Peeling the script
+| Field | Details |
+| :--- | :--- |
+| **Category** | Forensics / Reverse Engineering / Steganography |
+| **Flag** | `0x1337{pl5_g3t_4_5y54dm1n}` |
+| **Solver** | `solve.py` (Python 3 standard library only) |
 
-The attached PowerShell artifact is Base64-encoded gzip. Decompressing it reveals a downloader that XORs each endpoint byte with `0x5A`, producing `/beacon`. It derives an `X-Auth` value as the lowercase hexadecimal HMAC-SHA256 of the current UTC date in `yyyyMMdd` format, using the embedded challenge secret, then requests the ZIP from the target host.
+---
 
-## Recovering the staged data
+## Solution Overview
 
-The three challenge services returned the staged ZIP when requested at `/beacon` with the computed header. The ZIP contained a packet capture, a PNG, and a router configuration:
+The challenge consists of two stages:
+1. **Stage 1 (Loader Analysis):** Unpack an obfuscated PowerShell downloader to recover the beacon endpoint and authentication header logic, then fetch the staged archive (`loot.zip`).
+2. **Stage 2 (Artifact Forensics):** Extract three flag fragments hidden across a packet capture, a PNG image, and a Cisco router configuration inside `loot.zip`.
 
-- DNS query names in `beacon_capture.pcap` carry hex-encoded bytes in their first labels. Reassembling them in packet order yields `0x1337{pl5_g`.
-- RGB least-significant bits in `cam_backup.png` yield `3t_4_5y54`.
-- Decoding the Cisco type-7 password `121D08461C16` in `rtr-config.txt` yields `dm1n}`.
+---
 
-Concatenating the three parts gives the flag above.
+## Stage 1: Peeling the PowerShell Script
 
-## Run the solver
+The attached PowerShell artifact is a **Base64-encoded gzip** payload. Decompressing it reveals a downloader with two key mechanisms:
 
-The standard-library-only solver reads the staged ZIP and reconstructs the flag:
-
-```sh
-python solve.py loot.zip
-```
+* **Endpoint Obfuscation:** Each byte of the target path is XORed with `0x5A`, which decodes to:
+  ```text
+  /beacon
